@@ -542,8 +542,9 @@ function renderQuiz(){
         answers[qi]=oi;
         [...opts.children].forEach((c,ci)=>{
           c.style.pointerEvents='none';
-          if(ci===item.a){ c.classList.add('!border-emerald-400'); c.style.background='rgba(47,79,58,0.12)'; }
-          else if(ci===oi){ c.classList.add('!border-rose-400'); c.style.background='rgba(194,89,63,0.10)'; }
+          if(ci===item.a) c.classList.add('qOk');
+          else if(ci===oi) c.classList.add('qBad');
+          else c.classList.add('qOff');
         });
         if(answers.every(a=>a!==null)) showResult();
       });
