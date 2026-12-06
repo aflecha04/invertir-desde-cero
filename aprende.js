@@ -1,8 +1,8 @@
 /* Guía interactiva · comportamiento de la página (antes en línea en aprende.html) */
 
 /* ================= Red de seguridad =================
-   Si el CDN de Chart.js no carga, definimos un sustituto mínimo para que
-   el resto de la página (navegación, glosario, quiz, calculadoras…) siga
+   Si /vendor/chart-….js no llega a cargar, definimos un sustituto mínimo para que
+   el resto de la página (navegación, conceptos, cuestionario, calculadoras…) siga
    funcionando; solo quedarían vacíos los lienzos de las gráficas. */
 if (typeof Chart === 'undefined') {
   window.Chart = class {
@@ -13,41 +13,60 @@ if (typeof Chart === 'undefined') {
 }
 
 /* ================= Utilidades ================= */
+// Los bloques .reveal esperan ocultos a entrar en pantalla. Si este script no llega, o llega pasados
+// 3 s, el CSS los muestra él solo (ver «revealLate» en aprende.html); en ese caso ya no se vuelven a ocultar.
+const lateStart = performance.now() > 2900;
+if(!lateStart) document.documentElement.classList.add('js');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const _eur0 = new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const _num0 = new Intl.NumberFormat('es-ES',{maximumFractionDigits:0});
-// Separador de miles con espacio fino en lugar de punto
-const eur0 = { format:(v)=>_eur0.format(v).replace(/\./g,' ') };
-const num0 = { format:(v)=>_num0.format(v).replace(/\./g,' ') };
+// Miles con espacio fino en lugar de punto (36 000 €); con cuatro cifras, sin separador (1000 €)
+const eur0 = { format:(v)=>_eur0.format(v).replace(/\./g,'\u202f') };
+const num0 = { format:(v)=>_num0.format(v).replace(/\./g,'\u202f') };
 const setP = (el)=>{ const min=+el.min,max=+el.max,v=+el.value; el.style.setProperty('--p',((v-min)/(max-min)*100)+'%'); };
 const css = (n)=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
+// Lleva una cifra de su valor en pantalla al nuevo. Cada llamada cancela la anterior, para que
+// al arrastrar un deslizador no haya varias animaciones peleándose por el mismo número.
 function animateValue(el, to, fmt){
-  const from = el._cur ?? to;
-  el._cur = to;
-  const start = performance.now(), dur = 550;
-  function step(t){
-    const k = Math.min(1,(t-start)/dur);
-    const e = 1-Math.pow(1-k,3);
-    el.textContent = fmt(from + (to-from)*e);
-    if(k<1) requestAnimationFrame(step);
-  }
-  requestAnimationFrame(step);
+  cancelAnimationFrame(el._raf);
+  const from = el._shown ?? to;
+  if(reduceMotion || from===to){ el._shown=to; el.textContent=fmt(to); return; }
+  const start = performance.now(), dur = 350;
+  const step = (t)=>{
+    const k = Math.max(0, Math.min(1,(t-start)/dur));   // el primer fotograma puede llegar con una hora anterior a «start»
+    el._shown = from + (to-from)*(1-Math.pow(1-k,3));
+    el.textContent = fmt(el._shown);
+    if(k<1) el._raf = requestAnimationFrame(step);
+  };
+  el._raf = requestAnimationFrame(step);
 }
 
-/* ================= Progress + scroll spy ================= */
+// Convierte un bloque que no es <button> en un control que también funciona con el teclado
+function asButton(el, onPress){
+  el.setAttribute('role','button'); el.tabIndex = 0;
+  el.addEventListener('click', onPress);
+  el.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); onPress(e); } });
+}
+
+/* ================= Barra de avance + sección activa ================= */
 const progress = document.getElementById('progress');
-window.addEventListener('scroll', ()=>{
+let scrollTick = false;
+function paintProgress(){
+  scrollTick = false;
   const h = document.documentElement.scrollHeight - window.innerHeight;
-  progress.style.width = (window.scrollY/h*100)+'%';
-}, {passive:true});
+  progress.style.transform = 'scaleX('+(h>0 ? Math.min(1, window.scrollY/h) : 0)+')';
+}
+window.addEventListener('scroll', ()=>{ if(!scrollTick){ scrollTick = true; requestAnimationFrame(paintProgress); } }, {passive:true});
+paintProgress();
 
 const navLinks = document.querySelectorAll('[data-nav]');
+const setNav = (id)=>navLinks.forEach(l=>l.classList.toggle('active', l.dataset.nav===id));
 const spy = new IntersectionObserver((entries)=>{
   entries.forEach(e=>{
-    if(e.isIntersecting){
-      const id = e.target.id;
-      navLinks.forEach(l=>l.classList.toggle('active', l.dataset.nav===id));
-    }
+    if(e.isIntersecting) setNav(e.target.id);
+    // Por encima de la primera sección (cabecera) sigue marcada la primera
+    else if(e.target.id==='c1' && e.boundingClientRect.top>0) setNav('c1');
   });
 }, {rootMargin:'-45% 0px -50% 0px'});
 ['c1','c2','c3','c4','c5','c6'].forEach(id=>{ const el=document.getElementById(id); if(el) spy.observe(el); });
@@ -56,13 +75,14 @@ const spy = new IntersectionObserver((entries)=>{
 const revObs = new IntersectionObserver((entries)=>{
   entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); revObs.unobserve(e.target);} });
 },{threshold:0.12});
-document.querySelectorAll('.reveal').forEach(el=>revObs.observe(el));
+document.querySelectorAll('.reveal').forEach(el=>{ if(lateStart) el.classList.add('in'); else revObs.observe(el); });
 
 /* ================= Chart.js defaults ================= */
 // Renderiza los lienzos a mayor densidad de píxeles (nítidos en cualquier pantalla)
 Chart.defaults.devicePixelRatio = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
 Chart.defaults.font.family = "'Figtree', sans-serif";
 Chart.defaults.color = css('--muted');
+if(reduceMotion) Chart.defaults.animation = false;
 Chart.defaults.plugins.legend.labels.usePointStyle = true;
 Chart.defaults.plugins.legend.labels.boxWidth = 8;
 Chart.defaults.plugins.legend.labels.boxHeight = 8;
@@ -95,19 +115,19 @@ const infChart = new Chart(document.getElementById('infChart'), {
   options:{ responsive:true, maintainAspectRatio:false,
     plugins:{ legend:{position:'top',align:'end'},
       tooltip:{ callbacks:{ label:(c)=>c.dataset.label+': '+eur0.format(c.parsed.y) } } },
-    scales:{ x:{ grid:{color:'rgba(17,17,17,0.07)'} },
+    scales:{ x:{ grid:{color:'rgba(17,17,17,0.07)'}, ticks:{maxRotation:0} },
       y:{ min:500, max:2000, afterFit:(s)=>{ s.width=72; }, grid:{color:'rgba(17,17,17,0.07)'}, ticks:{ stepSize:500, callback:v=>eur0.format(v) } } }
   }
 });
 function updateInflation(){
   const amt = +infRange.value;
   setP(infRange);
-  infAmt.textContent = num0.format(amt)+' €';
+  infAmt.textContent = num0.format(amt)+'\u00a0€';
   const now = Math.round(amt*INF_PP[INF_PP.length-1]);
   const inv = Math.round(amt*INF_PP[INF_PP.length-1]*INV_X[INV_X.length-1]);
-  animateValue(infNow, now, v=>num0.format(Math.round(v))+' €');
-  animateValue(infLoss, amt-now, v=>'−'+num0.format(Math.round(v))+' €');
-  animateValue(infOpp, inv-now, v=>'−'+num0.format(Math.round(v))+' €');
+  animateValue(infNow, now, v=>num0.format(Math.round(v))+'\u00a0€');
+  animateValue(infLoss, amt-now, v=>'−'+num0.format(Math.round(v))+'\u00a0€');
+  animateValue(infOpp, inv-now, v=>'−'+num0.format(Math.round(v))+'\u00a0€');
   infChart.data.datasets[0].data = INF_PP.map((p,i)=>amt*p*INV_X[i]);
   infChart.data.datasets[1].data = INF_PP.map(p=>amt*p);
   const y=infChart.options.scales.y; y.min=amt*0.5; y.max=amt*2; y.ticks.stepSize=amt*0.5;
@@ -260,9 +280,9 @@ function playCrisis(){
   recBtn.textContent='Dibujando…';
   crisisCaption.textContent='Míralo avanzar: cada bajón es una de las crisis marcadas arriba…';
   crisisCaption.style.color=css('--muted');
-  const total=SP_D.length, dur=3200, start=performance.now();
+  const total=SP_D.length, dur=reduceMotion?0:3200, start=performance.now();
   function frame(t){
-    const k=Math.min(1,(t-start)/dur);
+    const k=dur ? Math.min(1,(t-start)/dur) : 1;
     setCrisisData(Math.max(1, Math.round(k*total)));
     if(k<1){ requestAnimationFrame(frame); }
     else{
@@ -296,7 +316,7 @@ GLOSSARY.forEach(g=>{
   card.className='flip h-48 sm:h-56';
   card.innerHTML = `
     <div class="flip-inner">
-      <div class="flip-face glass card-hover justify-between">
+      <div class="flip-face glass justify-between">
         <div>${g.icon}</div>
         <div>
           <h4 class="font-display text-xl font-semibold">${g.t}</h4>
@@ -304,17 +324,20 @@ GLOSSARY.forEach(g=>{
         </div>
         <svg class="self-end" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#C8C8C4"><path d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg>
       </div>
-      <div class="flip-face flip-back glass-hi justify-between" style="background:linear-gradient(160deg,rgba(47,79,58,0.14),rgba(47,79,58,0.03))">
+      <div class="flip-face flip-back glass-hi justify-between">
         <div class="chip" style="color:var(--emerald2)">${g.t}</div>
         <p class="text-sm leading-relaxed flex-1 flex items-center py-2">${g.b}</p>
         <svg class="self-end" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--emerald2)"><path d="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 6.4 2.6L21 8"/><path d="M21 3v5h-5"/></svg>
       </div>
     </div>`;
-  card.addEventListener('click', ()=>card.classList.toggle('flipped'));
+  // Con ratón la tarjeta gira al pasar por encima (CSS); el clic solo cuenta en pantallas táctiles.
+  // Con teclado, Intro o Espacio.
+  const canHover = matchMedia('(hover:hover)').matches;
+  card.setAttribute('aria-label', g.t+': '+g.s+'. '+g.b);
+  asButton(card, (e)=>{ if(e.type==='click' && canHover) return; card.classList.toggle('flipped'); });
   gEl.appendChild(card);
 });
 
-/* ================= 2b · Las dos fuerzas: rentabilidad vs riesgo ================= */
 /* ================= 3 · Interés compuesto ================= */
 const ciInitial=document.getElementById('ciInitial'), ciMonthly=document.getElementById('ciMonthly'), ciYears=document.getElementById('ciYears'), ciRate=document.getElementById('ciRate');
 const ciIlbl=document.getElementById('ciIlbl'), ciMlbl=document.getElementById('ciMlbl'), ciYlbl=document.getElementById('ciYlbl'), ciRlbl=document.getElementById('ciRlbl');
@@ -338,8 +361,8 @@ const ciChart = new Chart(document.getElementById('ciChart'), {
 function computeCompound(){
   const I=+ciInitial.value, P=+ciMonthly.value, Y=+ciYears.value, R=+ciRate.value;
   setP(ciInitial); setP(ciMonthly); setP(ciYears); setP(ciRate);
-  ciIlbl.textContent = num0.format(I)+' €';
-  ciMlbl.textContent = num0.format(P)+' €';
+  ciIlbl.textContent = num0.format(I)+'\u00a0€';
+  ciMlbl.textContent = num0.format(P)+'\u00a0€';
   ciYlbl.textContent = Y+(Y===1?' año':' años');
   ciRlbl.textContent = (R%1===0?R:R.toFixed(1))+'%';
   const r = R/100/12;
@@ -430,8 +453,7 @@ updateGoal(true);
 /* ================= 4 · Vinted steps ================= */
 document.querySelectorAll('.stepBtn').forEach(btn=>{
   btn.addEventListener('click', ()=>{
-    document.querySelectorAll('.stepBtn').forEach(b=>b.classList.remove('active'));
-    btn.classList.add('active');
+    document.querySelectorAll('.stepBtn').forEach(b=>{ b.classList.toggle('active', b===btn); b.setAttribute('aria-pressed', b===btn); });
     const s=btn.dataset.step;
     document.querySelectorAll('.stepPane').forEach(p=>p.classList.toggle('hidden', p.dataset.pane!==s));
   });
@@ -439,17 +461,23 @@ document.querySelectorAll('.stepBtn').forEach(btn=>{
 // step 2 demand
 let hoodie=45;
 const hp=document.getElementById('hoodiePrice'), hf=document.getElementById('hoodieFill');
-function renderHoodie(){ hp.textContent=hoodie+' €'; hf.style.width=Math.max(5,Math.min(100,hoodie))+'%'; }
+function renderHoodie(){ hp.textContent=hoodie+'\u00a0€'; hf.style.width=Math.max(5,Math.min(100,hoodie))+'%'; }
 document.getElementById('demandUp').addEventListener('click', ()=>{ hoodie=Math.min(95,hoodie+12); renderHoodie(); });
 document.getElementById('demandDown').addEventListener('click', ()=>{ hoodie=Math.max(8,hoodie-12); renderHoodie(); });
+renderHoodie();
 // step 3 arbitrage
 const arbA=document.getElementById('arbA'), arbB=document.getElementById('arbB');
+let arbTimer;
+function renderArb(a,b){
+  arbA.textContent=a+'\u00a0€'; arbB.textContent=b+'\u00a0€';
+  arbB.classList.toggle('text-rose-300', a!==b); arbB.classList.toggle('c-green', a===b);
+}
 document.getElementById('arbBtn').addEventListener('click', ()=>{
-  let a=40,b=50,steps=0;
-  const iv=setInterval(()=>{ a=Math.min(45,a+1); b=Math.max(45,b-1); arbA.textContent=a+' €'; arbB.textContent=b+' €';
-    if(++steps>=5){ clearInterval(iv); arbA.classList.add('grad-em'); arbB.classList.remove('text-rose-300'); arbB.classList.add('grad-em'); }
-  },80);
+  clearInterval(arbTimer);
+  let a=40, b=50; renderArb(a,b);
+  arbTimer=setInterval(()=>{ a++; b--; renderArb(a,b); if(a>=b) clearInterval(arbTimer); }, reduceMotion?0:90);
 });
+renderArb(40,50);
 
 /* ================= 5 · Decoder ================= */
 const TOKENS = [
@@ -462,45 +490,32 @@ const TOKENS = [
   {w:'Acc', role:'Acumulación', d:'Reinvierte los dividendos automáticamente en vez de repartirlos. Más interés compuesto y menos papeleo fiscal.'},
 ];
 const dec = document.getElementById('decoder');
-const decRole = document.getElementById('decRole'), decDesc = document.getElementById('decDesc');
-const decWord = document.getElementById('decWord'), decPos = document.getElementById('decPos') || document.createElement('span');
-const decDots = document.getElementById('decDots') || document.createElement('div');
-let decIdx = 0;
+const decRole = document.getElementById('decRole'), decDesc = document.getElementById('decDesc'), decWord = document.getElementById('decWord');
 const decVisited = new Set();
 TOKENS.forEach((tk,i)=>{
   const b=document.createElement('button');
-  b.className='tok font-display font-semibold text-base sm:text-lg px-3 py-1.5 rounded-xl';
+  b.type='button';
+  b.className='tok font-display font-semibold text-base sm:text-lg px-3 py-1.5 rounded-full';
   b.textContent=tk.w;
   b.addEventListener('click', ()=>selectTok(i));
   dec.appendChild(b);
-  const dot=document.createElement('button');
-  dot.className='decDot';
-  dot.setAttribute('aria-label','Ir a la palabra '+tk.w);
-  dot.addEventListener('click', ()=>selectTok(i));
-  decDots.appendChild(dot);
 });
 function selectTok(i){
-  decIdx = i; decVisited.add(i);
+  decVisited.add(i);
   [...dec.children].forEach((c,ci)=>{
     c.classList.toggle('on', ci===i);
     c.classList.toggle('seen', ci!==i && decVisited.has(ci));
-  });
-  [...decDots.children].forEach((d,ci)=>{
-    d.classList.toggle('on', ci===i);
-    d.classList.toggle('seen', decVisited.has(ci));
+    c.setAttribute('aria-pressed', ci===i);
   });
   decWord.textContent = TOKENS[i].w;
   decRole.textContent = TOKENS[i].role;
   decDesc.textContent = TOKENS[i].d;
-  decPos.textContent = (i+1)+' / '+TOKENS.length;
 }
-document.getElementById('decPrev')?.addEventListener('click', ()=>selectTok((decIdx-1+TOKENS.length)%TOKENS.length));
-document.getElementById('decNext')?.addEventListener('click', ()=>selectTok((decIdx+1)%TOKENS.length));
 selectTok(0);
 
 /* ================= 5 · Copy ISIN ================= */
 document.querySelectorAll('.copyBtn').forEach(btn=>{
-  const orig = btn.innerHTML;
+  const orig = btn.textContent;
   let t;
   btn.addEventListener('click', async (e)=>{
     e.preventDefault(); e.stopPropagation();
@@ -508,9 +523,9 @@ document.querySelectorAll('.copyBtn').forEach(btn=>{
     try{ await navigator.clipboard.writeText(isin); }
     catch(err){ const ta=document.createElement('textarea'); ta.value=isin; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy');}catch(_){} ta.remove(); }
     btn.classList.add('copied');
-    btn.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>¡Copiado!';
+    btn.textContent='Copiado';
     clearTimeout(t);
-    t=setTimeout(()=>{ btn.classList.remove('copied'); btn.innerHTML=orig; }, 1500);
+    t=setTimeout(()=>{ btn.classList.remove('copied'); btn.textContent=orig; }, 1500);
   });
 });
 
@@ -535,13 +550,13 @@ function renderQuiz(){
     const opts=document.createElement('div'); opts.className='grid gap-2';
     item.o.forEach((opt,oi)=>{
       const b=document.createElement('button');
-      b.className='quizOpt text-left text-sm px-4 py-3 rounded-xl glass-hi border border-white/10 hover:border-white/25 transition';
+      b.type='button';
+      b.className='quizOpt text-left text-sm px-4 py-3 rounded-xl glass-hi transition';
       b.textContent=opt;
       b.addEventListener('click', ()=>{
         if(answers[qi]!==null) return;
         answers[qi]=oi;
         [...opts.children].forEach((c,ci)=>{
-          c.style.pointerEvents='none';
           if(ci===item.a) c.classList.add('qOk');
           else if(ci===oi) c.classList.add('qBad');
           else c.classList.add('qOff');
@@ -565,27 +580,19 @@ document.getElementById('quizReset').addEventListener('click', renderQuiz);
 renderQuiz();
 
 
-/* ================= Antes de invertir (acordeón) ================= */
-document.querySelectorAll('.preHead').forEach(h=>{
-  h.addEventListener('click', ()=>{
-    const item = h.parentElement;
-    const body = item.querySelector('.preBody');
-    body.classList.toggle('hidden');
-    const opened = !body.classList.contains('hidden');
-    item.classList.toggle('open', opened);
-    const ch = h.querySelector('.preChevron'); if(ch) ch.classList.toggle('rotate-180', opened);
+/* ================= Desplegables: cimientos y comparativa de plataformas ================= */
+function accordion(headSel, bodySel, chevronSel){
+  document.querySelectorAll(headSel).forEach(h=>{
+    const item = h.parentElement, body = item.querySelector(bodySel);
+    h.setAttribute('aria-expanded','false');
+    asButton(h, ()=>{
+      const opened = !body.classList.toggle('hidden');
+      item.classList.toggle('open', opened);
+      h.setAttribute('aria-expanded', opened);
+      h.querySelector(chevronSel)?.classList.toggle('rotate-180', opened);
+      const tx = h.querySelector('.rank-toggle-text'); if(tx) tx.textContent = opened ? 'Ocultar' : (h.dataset.label||'Ver más');
+    });
   });
-});
-
-/* ================= Ranking de plataformas (acordeón) ================= */
-document.querySelectorAll('.rankHead').forEach(h=>{
-  h.addEventListener('click', ()=>{
-    const item = h.parentElement;
-    const body = item.querySelector('.rankBody');
-    body.classList.toggle('hidden');
-    const opened = !body.classList.contains('hidden');
-    item.classList.toggle('open', opened);
-    const ch = h.querySelector('.rank-chevron'); if(ch) ch.classList.toggle('rotate-180', opened);
-    const tx = h.querySelector('.rank-toggle-text'); if(tx) tx.textContent = opened ? 'Ocultar' : (h.dataset.label||'Ver más');
-  });
-});
+}
+accordion('.preHead', '.preBody', '.preChevron');
+accordion('.rankHead', '.rankBody', '.rank-chevron');
