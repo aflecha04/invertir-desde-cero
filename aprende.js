@@ -1,52 +1,5 @@
 /* Guía interactiva · comportamiento de la página (antes en línea en aprende.html) */
 
-/* ===== Cuestionario ===== */
-    (function(){
-      var answers={};
-      document.querySelectorAll('#svyForm [data-q]').forEach(function(group){
-        var key=group.getAttribute('data-q');
-        group.querySelectorAll('.svyOpt').forEach(function(btn){
-          btn.addEventListener('click',function(){
-            group.querySelectorAll('.svyOpt').forEach(function(b){b.classList.remove('sel');});
-            btn.classList.add('sel');
-            answers[key]=btn.textContent.trim();
-          });
-        });
-      });
-      var sending=false;
-      document.getElementById('svySend').addEventListener('click',function(){
-        var btn=this;
-        if(sending) return;
-        if(!answers.ya_inviertes||!answers.que_te_frena||!answers.como_invertir||!answers.confianza_gestor){
-          btn.textContent='Te falta alguna pregunta (la 5 y la 6 son opcionales) :)';
-          setTimeout(function(){btn.textContent='Enviar respuesta';},2200);
-          return;
-        }
-        sending=true; btn.textContent='Enviando…';
-        var params=new URLSearchParams();
-        params.append('entry.1015182126',answers.ya_inviertes);
-        params.append('entry.363202559',answers.que_te_frena);
-        params.append('entry.57009140',answers.como_invertir);
-        params.append('entry.1396764850',answers.confianza_gestor);
-        params.append('entry.1108347571',answers.ticket||'—');
-        params.append('entry.1491001254',document.getElementById('svyComment').value.trim()||'—');
-        params.append('entry.1083500339',document.getElementById('svyEmail').value.trim()||'—');
-        fetch('https://docs.google.com/forms/d/e/1FAIpQLSdet8iJQnEs0GSmWf6CKIqWQAod-bfw_iBhPUMCL-FuNzbR1Q/formResponse',{
-          method:'POST',
-          mode:'no-cors',
-          headers:{'Content-Type':'application/x-www-form-urlencoded'},
-          body:params.toString()
-        }).then(function(){
-          document.getElementById('svyForm').classList.add('hidden');
-          document.getElementById('svyOk').classList.remove('hidden');
-        }).catch(function(){
-          sending=false;
-          btn.textContent='Error al enviar — inténtalo de nuevo';
-          setTimeout(function(){btn.textContent='Enviar respuesta';},2500);
-        });
-      });
-    })();
-
 /* ================= Red de seguridad =================
    Si el CDN de Chart.js no carga, definimos un sustituto mínimo para que
    el resto de la página (navegación, glosario, quiz, calculadoras…) siga
@@ -121,24 +74,29 @@ Chart.defaults.plugins.tooltip.external = null;
 /* ================= 1a · Inflación ================= */
 const INF_LABELS = ['2020','2021','2022','2023','2024','2025','2026'];
 const INF_PP = [1.000,1.003,0.974,0.899,0.869,0.845,0.823]; // poder de compra restante (IPC España, INE vía Bloomberg)
+const INV_X = [1.000,1.158,1.414,1.158,1.434,1.697,2.283]; // MSCI World Net TR (USD), base 2020, de SERIES
 const infRange = document.getElementById('infRange');
 const infAmt = document.getElementById('infAmt');
-const infIn = document.getElementById('infIn'), infNow = document.getElementById('infNow'), infLoss = document.getElementById('infLoss');
+const infOpp = document.getElementById('infOpp'), infNow = document.getElementById('infNow'), infLoss = document.getElementById('infLoss');
 
 const infChart = new Chart(document.getElementById('infChart'), {
   type:'line',
   data:{ labels:INF_LABELS, datasets:[{
-    label:'Poder de compra real',
+    label:'Invertido',
+    data: INF_PP.map((p,i)=>1000*p*INV_X[i]),
+    borderColor: css('--emerald2'), backgroundColor:'transparent',
+    fill:false, cubicInterpolationMode:'monotone', borderWidth:1.5, pointRadius:3, pointBackgroundColor:css('--emerald2')
+  },{
+    label:'Bajo el colchón',
     data: INF_PP.map(p=>1000*p),
-    borderColor: css('--rose'),
-    backgroundColor:(ctx)=>{ const c=ctx.chart.ctx; const g=c.createLinearGradient(0,0,0,300); g.addColorStop(0,'rgba(194,89,63,0.16)'); g.addColorStop(1,'rgba(194,89,63,0)'); return g; },
-    fill:true, tension:.35, borderWidth:1.5, pointRadius:3, pointBackgroundColor:css('--rose')
+    borderColor: css('--rose'), backgroundColor:'transparent',
+    fill:false, cubicInterpolationMode:'monotone', borderWidth:1.5, pointRadius:3, pointBackgroundColor:css('--rose')
   }]},
   options:{ responsive:true, maintainAspectRatio:false,
-    plugins:{ legend:{display:false},
-      tooltip:{ callbacks:{ label:(c)=>'Vale '+eur0.format(c.parsed.y) } } },
+    plugins:{ legend:{position:'top',align:'end'},
+      tooltip:{ callbacks:{ label:(c)=>c.dataset.label+': '+eur0.format(c.parsed.y) } } },
     scales:{ x:{ grid:{color:'rgba(17,17,17,0.07)'} },
-      y:{ grid:{color:'rgba(17,17,17,0.07)'}, ticks:{ callback:v=>eur0.format(v) } } }
+      y:{ min:500, max:2000, afterFit:(s)=>{ s.width=72; }, grid:{color:'rgba(17,17,17,0.07)'}, ticks:{ stepSize:500, callback:v=>eur0.format(v) } } }
   }
 });
 function updateInflation(){
@@ -146,10 +104,13 @@ function updateInflation(){
   setP(infRange);
   infAmt.textContent = num0.format(amt)+' €';
   const now = Math.round(amt*INF_PP[INF_PP.length-1]);
-  infIn.textContent = num0.format(amt)+' €';
+  const inv = Math.round(amt*INF_PP[INF_PP.length-1]*INV_X[INV_X.length-1]);
   animateValue(infNow, now, v=>num0.format(Math.round(v))+' €');
   animateValue(infLoss, amt-now, v=>'−'+num0.format(Math.round(v))+' €');
-  infChart.data.datasets[0].data = INF_PP.map(p=>amt*p);
+  animateValue(infOpp, inv-now, v=>'−'+num0.format(Math.round(v))+' €');
+  infChart.data.datasets[0].data = INF_PP.map((p,i)=>amt*p*INV_X[i]);
+  infChart.data.datasets[1].data = INF_PP.map(p=>amt*p);
+  const y=infChart.options.scales.y; y.min=amt*0.5; y.max=amt*2; y.ticks.stepSize=amt*0.5;
   infChart.update('none');
 }
 infRange.addEventListener('input', updateInflation);
@@ -288,7 +249,7 @@ function resetCrisis(){
   revealed=false;
   setCrisisData(0);
   recBtn.textContent='Ver qué pasó después';
-  crisisCaption.textContent='Empieza en blanco. Pulsa y mira cómo evolucionan esos 100 € año a año.';
+  crisisCaption.textContent='';
   crisisCaption.style.color=css('--muted');
   recBadge.classList.add('pointer-events-none'); recBadge.style.maxHeight='0'; recBadge.style.opacity='0'; recBadge.style.marginTop='0';
 }
@@ -322,12 +283,12 @@ resetCrisis();
 
 /* ================= 2 · Glosario ================= */
 const GLOSSARY = [
-  {icon:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:rgba(17,17,17,0.26);filter:drop-shadow(0 1.5px 0 rgba(255,255,255,0.95))"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>', t:'Acción', s:'Un trozo de una empresa', b:'Comprar una acción de Apple es ser dueño de un trocito diminuto de Apple. Si a la empresa le va bien, tu trozo vale más.'},
-  {icon:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:rgba(17,17,17,0.26);filter:drop-shadow(0 1.5px 0 rgba(255,255,255,0.95))"><path d="M12 3v18"/><path d="M4 7h16"/><path d="M7 7l-3 5a2.5 2.5 0 0 0 6 0z"/><path d="M17 7l-3 5a2.5 2.5 0 0 0 6 0z"/><path d="M8 21h8"/></svg>', t:'Renta fija vs variable', s:'Prestar vs ser socio', b:'Renta fija = prestas dinero y te devuelven con interés (menos riesgo, menos premio). Variable = eres socio (más riesgo, más potencial).'},
-  {icon:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:rgba(17,17,17,0.26);filter:drop-shadow(0 1.5px 0 rgba(255,255,255,0.95))"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>', t:'Diversificación', s:'El almuerzo gratis', b:'No pongas todos los huevos en una cesta. Repartir entre muchas empresas y países reduce el riesgo sin sacrificar rendimiento. Lo más cerca de un "gratis" en finanzas.'},
-  {icon:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:rgba(17,17,17,0.26);filter:drop-shadow(0 1.5px 0 rgba(255,255,255,0.95))"><line x1="3" y1="20" x2="21" y2="20"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="12" y1="20" x2="12" y2="8"/><line x1="18" y1="20" x2="18" y2="4"/></svg>', t:'Índice e indexación', s:'Compra el pajar', b:'Un índice (S&P 500) mide un grupo de empresas. Indexarte = comprar todas de golpe. No busques la aguja: compra el pajar entero.'},
-  {icon:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:rgba(17,17,17,0.26);filter:drop-shadow(0 1.5px 0 rgba(255,255,255,0.95))"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>', t:'Gestión activa vs pasiva', s:'Comisiones que pesan', b:'Activa: un gestor intenta ganar al mercado, algo que casi nunca consigue, y cobra caro por intentarlo. Pasiva: replica el índice por casi nada. A largo plazo, las comisiones deciden.'},
-  {icon:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:rgba(17,17,17,0.26);filter:drop-shadow(0 1.5px 0 rgba(255,255,255,0.95))"><path d="M21 8a9 9 0 0 0-15-3.7L3 7"/><path d="M3 4v3h3"/><path d="M3 16a9 9 0 0 0 15 3.7L21 17"/><path d="M21 20v-3h-3"/></svg>', t:'Fondo vs ETF', s:'La ventaja fiscal', b:'Ambos son cestas de acciones. En España el FONDO tiene un truco: puedes traspasar a otro fondo sin pagar impuestos hasta que retiras. El ETF no.'},
+  {icon:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:#BDBDB9"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>', t:'Acción', s:'Un trozo de una empresa', b:'Comprar una acción de Apple es ser dueño de un trocito diminuto de Apple. Si a la empresa le va bien, tu trozo vale más.'},
+  {icon:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:#BDBDB9"><path d="M12 3v18"/><path d="M4 7h16"/><path d="M7 7l-3 5a2.5 2.5 0 0 0 6 0z"/><path d="M17 7l-3 5a2.5 2.5 0 0 0 6 0z"/><path d="M8 21h8"/></svg>', t:'Renta fija vs variable', s:'Prestar vs ser socio', b:'Renta fija = prestas dinero y te devuelven con interés (menos riesgo, menos premio). Variable = eres socio (más riesgo, más potencial).'},
+  {icon:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:#BDBDB9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>', t:'Diversificación', s:'El almuerzo gratis', b:'No pongas todos los huevos en una cesta. Repartir entre muchas empresas y países reduce el riesgo sin sacrificar rendimiento. Lo más cerca de un "gratis" en finanzas.'},
+  {icon:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:#BDBDB9"><line x1="3" y1="20" x2="21" y2="20"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="12" y1="20" x2="12" y2="8"/><line x1="18" y1="20" x2="18" y2="4"/></svg>', t:'Índice e indexación', s:'Compra el pajar', b:'Un índice (S&P 500) mide un grupo de empresas. Indexarte = comprar todas de golpe. No busques la aguja: compra el pajar entero.'},
+  {icon:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:#BDBDB9"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>', t:'Gestión activa vs pasiva', s:'Comisiones que pesan', b:'Activa: un gestor intenta ganar al mercado, algo que casi nunca consigue, y cobra caro por intentarlo. Pasiva: replica el índice por casi nada. A largo plazo, las comisiones deciden.'},
+  {icon:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:#BDBDB9"><path d="M21 8a9 9 0 0 0-15-3.7L3 7"/><path d="M3 4v3h3"/><path d="M3 16a9 9 0 0 0 15 3.7L21 17"/><path d="M21 20v-3h-3"/></svg>', t:'Fondo vs ETF', s:'La ventaja fiscal', b:'Ambos son cestas de acciones. En España el FONDO tiene un truco: puedes traspasar a otro fondo sin pagar impuestos hasta que retiras. El ETF no.'},
 ];
 const gEl = document.getElementById('glossary');
 GLOSSARY.forEach(g=>{
@@ -341,12 +302,12 @@ GLOSSARY.forEach(g=>{
           <h4 class="font-display text-xl font-semibold">${g.t}</h4>
           <p class="text-sm text-[color:var(--muted)] mt-1">${g.s}</p>
         </div>
-        <svg class="self-end" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:rgba(17,17,17,0.20); filter:drop-shadow(0 1px 0 rgba(255,255,255,0.9))"><path d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg>
+        <svg class="self-end" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#C8C8C4"><path d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg>
       </div>
       <div class="flip-face flip-back glass-hi justify-between" style="background:linear-gradient(160deg,rgba(47,79,58,0.14),rgba(47,79,58,0.03))">
         <div class="chip" style="color:var(--emerald2)">${g.t}</div>
         <p class="text-sm leading-relaxed flex-1 flex items-center py-2">${g.b}</p>
-        <svg class="self-end" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--emerald2); opacity:.7"><path d="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 6.4 2.6L21 8"/><path d="M21 3v5h-5"/></svg>
+        <svg class="self-end" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--emerald2)"><path d="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 6.4 2.6L21 8"/><path d="M21 3v5h-5"/></svg>
       </div>
     </div>`;
   card.addEventListener('click', ()=>card.classList.toggle('flipped'));
@@ -443,76 +404,28 @@ updateFees();
 // El gráfico se dibuja siempre; al entrar en pantalla se reajusta y anima suavemente
 new IntersectionObserver((ents,obs)=>{ ents.forEach(e=>{ if(e.isIntersecting){ feeChart.resize(); feeChart.update(); obs.unobserve(e.target); } }); },{threshold:0.2}).observe(document.getElementById('feeChart'));
 
-/* ================= 3c · Capacidad de riesgo por edad ================= */
-const RISK_AGES = ['20','25','30','35','40','45','50','55','60','65','70'];
-const RISK_VAL  = [95,95,88,80,70,60,50,40,30,22,15];
-const RISK_PTS  = [20,25,30,35,40,45,50,55,60,65,70];
-function riskAt(age){
-  if(age<=RISK_PTS[0]) return RISK_VAL[0];
-  if(age>=RISK_PTS[RISK_PTS.length-1]) return RISK_VAL[RISK_VAL.length-1];
-  for(let i=0;i<RISK_PTS.length-1;i++){
-    if(age>=RISK_PTS[i]&&age<=RISK_PTS[i+1]){ const t=(age-RISK_PTS[i])/(RISK_PTS[i+1]-RISK_PTS[i]); return Math.round(RISK_VAL[i]+(RISK_VAL[i+1]-RISK_VAL[i])*t); }
-  }
-  return RISK_VAL[0];
-}
-let riskAge = 25;
-const riskBand = {
-  id:'riskBand',
-  beforeDatasetsDraw(chart){
-    const {ctx, chartArea:{top,bottom}, scales:{x}} = chart;
-    const x0 = x.getPixelForValue(0), x1 = x.getPixelForValue(1);
-    ctx.save();
-    ctx.fillStyle='rgba(47,79,58,0.13)';
-    ctx.fillRect(x0, top, x1-x0, bottom-top);
-    ctx.strokeStyle='rgba(47,79,58,0.55)'; ctx.setLineDash([5,4]); ctx.lineWidth=1.5;
-    ctx.beginPath(); ctx.moveTo(x1,top); ctx.lineTo(x1,bottom); ctx.stroke(); ctx.setLineDash([]);
-    ctx.restore();
-  }
-};
-const riskMarker = {
-  id:'riskMarker',
-  afterDatasetsDraw(chart){
-    const {ctx, chartArea:{left,right,bottom}, scales:{y}} = chart;
-    const frac=Math.max(0,Math.min(1,(riskAge-20)/50));
-    const px=left+frac*(right-left);
-    const py=y.getPixelForValue(riskAt(riskAge));
-    ctx.save();
-    ctx.strokeStyle='rgba(47,79,58,0.55)'; ctx.setLineDash([4,4]); ctx.lineWidth=1.5;
-    ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px,bottom); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle='#fff'; ctx.strokeStyle=css('--emerald2'); ctx.lineWidth=3.5;
-    ctx.beginPath(); ctx.arc(px,py,6,0,Math.PI*2); ctx.fill(); ctx.stroke();
-    ctx.restore();
-  }
-};
-const riskChart = new Chart(document.getElementById('riskChart'), {
-  type:'line',
-  data:{ labels:RISK_AGES, datasets:[{
-    label:'Capacidad para asumir riesgo', data:RISK_VAL,
-    borderColor:css('--emerald2'), borderWidth:2, tension:.4, pointRadius:0,
-    backgroundColor:(ctx)=>{ const c=ctx.chart.ctx; const g=c.createLinearGradient(0,0,0,340); g.addColorStop(0,'rgba(47,79,58,0.16)'); g.addColorStop(1,'rgba(47,79,58,0)'); return g; }, fill:true
-  }]},
-  options:{ responsive:true, maintainAspectRatio:false,
-    plugins:{ legend:{display:false}, tooltip:{enabled:false} },
-    scales:{ x:{ grid:{display:false}, ticks:{maxRotation:0}, title:{display:true,text:'Tu edad',color:css('--faint')} },
-      y:{ grid:{color:'rgba(17,17,17,0.07)'}, min:0, max:100, ticks:{callback:v=>v+'%'}, title:{display:true,text:'Margen para arriesgar',color:css('--faint')} } }
-  },
-  plugins:[riskBand, riskMarker]
-});
-const riskAgeEl=document.getElementById('riskAge'), riskAgeLbl=document.getElementById('riskAgeLbl'), riskPct=document.getElementById('riskPct'), riskMsg=document.getElementById('riskMsg');
-function updateRisk(){
-  riskAge=+riskAgeEl.value; setP(riskAgeEl);
-  riskAgeLbl.textContent=riskAge+' años';
-  riskPct.textContent=riskAt(riskAge)+'%';
+/* ================= 3c · Riesgo según el tiempo hasta el objetivo ================= */
+const GOAL_PTS=[0,1,2,3,5,7,10,15,20,30], GOAL_EQ=[0,0,20,35,60,80,90,100,100,100];
+function eqRaw(y){ for(let i=0;i<GOAL_PTS.length-1;i++){ if(y<=GOAL_PTS[i+1]){ const t=(y-GOAL_PTS[i])/(GOAL_PTS[i+1]-GOAL_PTS[i]); return GOAL_EQ[i]+(GOAL_EQ[i+1]-GOAL_EQ[i])*t; } } return 100; }
+const eqAt=y=>Math.round(eqRaw(y)/5)*5;
+let goalY=5;
+const goalEl=document.getElementById('goalYears');
+function updateGoal(fromChip){
+  goalY=+goalEl.value; setP(goalEl);
+  const eq=eqAt(goalY);
+  document.getElementById('goalYearsLbl').textContent=goalY===0?'Ya':goalY+(goalY===1?' año':' años');
+  document.getElementById('goalEq').style.width=eq+'%'; document.getElementById('goalSafe').style.width=(100-eq)+'%';
+  document.getElementById('goalEqPct').textContent=eq+' %'; document.getElementById('goalSafePct').textContent=(100-eq)+' %';
   let m;
-  if(riskAge<=25) m='de margen para asumir riesgo. Estás en tu mejor momento: aprovéchalo al máximo.';
-  else if(riskAge<=40) m='de margen. Aún tienes el tiempo de tu lado para asumir bastante riesgo.';
-  else if(riskAge<=55) m='de margen. Toca ir moderando: baja el riesgo según se acerca la meta.';
-  else m='de margen. Prioriza proteger lo acumulado con menos riesgo.';
-  riskMsg.textContent=m;
-  riskChart.update('none');
+  if(goalY<2) m='Todo a salvo: no hay tiempo para recuperar una caída.';
+  else if(goalY<5) m='Mezcla, y pásalo a salvo según se acerque la fecha.';
+  else m='Hay tiempo para que las caídas se recuperen.';
+  document.getElementById('goalMsg').textContent=m;
+  if(!fromChip) document.querySelectorAll('#goalChips .goal').forEach(b=>b.classList.toggle('active',+b.dataset.y===goalY));
 }
-riskAgeEl.addEventListener('input',updateRisk);
-updateRisk();
+document.querySelectorAll('#goalChips .goal').forEach(b=>b.addEventListener('click',()=>{ document.querySelectorAll('#goalChips .goal').forEach(o=>o.classList.remove('active')); b.classList.add('active'); goalEl.value=b.dataset.y; updateGoal(true); }));
+goalEl.addEventListener('input',()=>updateGoal(false));
+updateGoal(true);
 
 /* ================= 4 · Vinted steps ================= */
 document.querySelectorAll('.stepBtn').forEach(btn=>{
@@ -550,8 +463,8 @@ const TOKENS = [
 ];
 const dec = document.getElementById('decoder');
 const decRole = document.getElementById('decRole'), decDesc = document.getElementById('decDesc');
-const decWord = document.getElementById('decWord'), decPos = document.getElementById('decPos');
-const decDots = document.getElementById('decDots');
+const decWord = document.getElementById('decWord'), decPos = document.getElementById('decPos') || document.createElement('span');
+const decDots = document.getElementById('decDots') || document.createElement('div');
 let decIdx = 0;
 const decVisited = new Set();
 TOKENS.forEach((tk,i)=>{
@@ -581,8 +494,8 @@ function selectTok(i){
   decDesc.textContent = TOKENS[i].d;
   decPos.textContent = (i+1)+' / '+TOKENS.length;
 }
-document.getElementById('decPrev').addEventListener('click', ()=>selectTok((decIdx-1+TOKENS.length)%TOKENS.length));
-document.getElementById('decNext').addEventListener('click', ()=>selectTok((decIdx+1)%TOKENS.length));
+document.getElementById('decPrev')?.addEventListener('click', ()=>selectTok((decIdx-1+TOKENS.length)%TOKENS.length));
+document.getElementById('decNext')?.addEventListener('click', ()=>selectTok((decIdx+1)%TOKENS.length));
 selectTok(0);
 
 /* ================= 5 · Copy ISIN ================= */
@@ -607,7 +520,7 @@ const QUIZ = [
     o:['Hay que adivinar el mejor día para entrar','Importa más el tiempo invertido que acertar el momento','Cuanto más operas, más ganas'], a:1 },
   { q:'¿Cuál es la ventaja fiscal clave de los fondos indexados en España?',
     o:['No pagan nunca impuestos','Puedes traspasar entre fondos sin tributar hasta retirar','Dan dividendos garantizados'], a:1 },
-  { q:'Con interés compuesto, tu mayor activo siendo joven es…',
+  { q:'Con interés compuesto, tu mayor activo es…',
     o:['Tener mucho dinero de golpe','El tiempo','Elegir la acción de moda'], a:1 },
 ];
 const quizEl=document.getElementById('quiz');
