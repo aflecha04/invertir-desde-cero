@@ -144,9 +144,10 @@ html:not(.js) .reveal{animation:revealLate .5s ease 3s forwards}
 input[type=range]{margin:3px 0 -3px}
 .splitLine{background:linear-gradient(90deg,var(--fl-green) 50%,var(--fl-terra) 50%)}
 
-/* Cifras de las carteras */
-.kv{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--fl-line)}
-.kv>div{padding-top:12px}
+/* Carteras: de quién son, en pequeño junto al nombre; y sus cifras */
+.by{font-size:13px;font-weight:400;letter-spacing:0;color:var(--fl-mute);margin-left:4px;white-space:nowrap}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;border-top:1px solid var(--fl-line)}
+.kv>div{padding-top:12px;display:flex;flex-direction:column;justify-content:space-between}
 .kv span{display:block;font-size:12px;color:var(--fl-mute)}
 .kv b{font-size:18px;font-weight:600;color:var(--fl-ink)}
 
@@ -587,12 +588,12 @@ input[type=range]{margin:3px 0 -3px}
       <p class="text-[color:var(--muted)] text-sm mb-4 max-w-2xl">Eliges el riesgo y ella reparte y reajusta los fondos sola.</p>
       <div class="grid md:grid-cols-2 gap-4">
         <div class="glass rounded-3xl p-6">
-          <h4 class="font-display text-xl font-semibold">Metal</h4>
+          <h4 class="font-display text-xl font-semibold">Cartera Metal <span class="by">de MyInvestor</span></h4>
           <p class="text-sm text-[color:var(--muted)] mt-1">Toda en renta variable. Para 7 años o más.</p>
           <div class="kv mt-4"><div><span>Renta variable</span><b>100 %</b></div><div><span>Renta fija</span><b>0 %</b></div><div><span>Coste al año</span><b>0,40 %</b></div></div>
         </div>
         <div class="glass rounded-3xl p-6">
-          <h4 class="font-display text-xl font-semibold">Rock</h4>
+          <h4 class="font-display text-xl font-semibold">Cartera Rock <span class="by">de MyInvestor</span></h4>
           <p class="text-sm text-[color:var(--muted)] mt-1">Mezcla equilibrada. Para 6 años o más.</p>
           <div class="kv mt-4"><div><span>Renta variable</span><b>78 %</b></div><div><span>Renta fija</span><b>22 %</b></div><div><span>Coste al año</span><b>0,41 %</b></div></div>
         </div>
