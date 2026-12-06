@@ -129,13 +129,14 @@ html:not(.js) .reveal{animation:revealLate .5s ease 3s forwards}
 .motto .q{color:var(--fl-green)}
 
 /* Fila de tres cifras bajo un gráfico */
-.ciKpis{display:grid;grid-template-columns:repeat(3,1fr);margin-top:28px;border-top:1px solid var(--fl-line)}
+.ciKpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));container-type:inline-size;margin-top:28px;border-top:1px solid var(--fl-line)}
 .ciKpis>div{padding:18px 16px 0;display:flex;flex-direction:column;justify-content:space-between}
 .ciKpis>div+div{border-left:1px solid var(--fl-line)}
 .ciK{font-size:13px;color:#6b6b6b}
 .ciV{font-size:22px;font-weight:600;color:#111;margin-top:4px;white-space:nowrap}
 .ciVg{color:var(--fl-green)}
-@media (max-width:640px){.ciKpis>div{padding:14px 8px 0}.ciV{font-size:16px}.ciK{font-size:12px}}
+/* En el móvil la cifra encoge lo justo para caber en su columna: --n = caracteres de la cifra más larga (lo pone aprende.js) */
+@media (max-width:640px){.ciKpis>div{padding:14px 8px 0}.ciV{font-size:16px;font-size:min(16px,calc((100cqw/3 - 16.5px)/(var(--n,8)*.56)))}.ciK{font-size:12px}}
 #crisisCaption:empty{display:none}
 #hoodieBar{background:rgba(17,17,17,.05)}
 .dca-svg{display:block;max-width:440px;margin:0 auto}
@@ -301,14 +302,14 @@ input[type=range]{margin:3px 0 -3px}
 
           <div class="flex items-baseline justify-between mb-2">
             <label class="text-sm text-[color:var(--muted)]">Dinero guardado en 2020</label>
-            <span id="infAmt" class="mono text-lg font-bold">1000&nbsp;€</span>
+            <span id="infAmt" class="mono text-lg font-bold">1.000&nbsp;€</span>
           </div>
           <input id="infRange" aria-label="Dinero guardado en 2020" type="range" min="100" max="20000" step="100" value="1000">
 
-          <div class="ciKpis infKpis">
+          <div class="ciKpis infKpis" style="--n:8">
             <div><div class="ciK">Vale hoy</div><div id="infNow" class="mono ciV" style="color:var(--fl-terra)">823&nbsp;€</div></div>
             <div><div class="ciK">Has perdido</div><div id="infLoss" class="mono ciV">−177&nbsp;€</div></div>
-            <div><div class="ciK">Dejaste de ganar</div><div id="infOpp" class="mono ciV">−1056&nbsp;€</div></div>
+            <div><div class="ciK">Dejaste de ganar</div><div id="infOpp" class="mono ciV">−1.056&nbsp;€</div></div>
           </div>
           <p class="text-xs text-[color:var(--faint)] mt-4">En poder de compra de 2020. Inflación en España 2020-2026: +21,5 % (INE). Invertido = bolsa mundial (MSCI World) con dividendos, en dólares. Fuente: Bloomberg.</p>
         </div>
@@ -430,10 +431,10 @@ input[type=range]{margin:3px 0 -3px}
           <div class="h-[250px] sm:h-[420px] relative min-w-0 overflow-hidden"><canvas id="ciChart" role="img" aria-label="Gráfico: comparación entre ahorrar bajo el colchón e invertir con interés compuesto a lo largo de los años."></canvas></div>
         </div>
       </div>
-      <div class="ciKpis">
-        <div><div class="ciK">Habrás puesto</div><div id="ciPrincipal" class="mono ciV">36&#8239;000&nbsp;€</div></div>
-        <div><div class="ciK">Tendrás</div><div id="ciFinal" class="mono ciV ciVg">149&#8239;036&nbsp;€</div></div>
-        <div><div class="ciK">Intereses</div><div id="ciGain" class="mono ciV">113&#8239;036&nbsp;€</div></div>
+      <div class="ciKpis" style="--n:9">
+        <div><div class="ciK">Habrás puesto</div><div id="ciPrincipal" class="mono ciV">36.000&nbsp;€</div></div>
+        <div><div class="ciK">Tendrás</div><div id="ciFinal" class="mono ciV ciVg">149.036&nbsp;€</div></div>
+        <div><div class="ciK">Intereses</div><div id="ciGain" class="mono ciV">113.036&nbsp;€</div></div>
       </div>
     </div>
 
@@ -611,15 +612,15 @@ input[type=range]{margin:3px 0 -3px}
           <div class="mt-6 grid grid-cols-1 gap-2 sm:gap-3">
             <div class="rounded-2xl p-3 sm:p-4 flex items-center justify-between gap-3" style="background:rgba(47,79,58,0.07)">
               <div class="chip chipSm" style="color:var(--emerald2)">Fondo indexado · 0,20%</div>
-              <div id="feeIndexed" class="mono font-bold text-lg sm:text-xl c-green">143&#8239;122&nbsp;€</div>
+              <div id="feeIndexed" class="mono font-bold text-lg sm:text-xl c-green">143.122&nbsp;€</div>
             </div>
             <div class="rounded-2xl glass-hi p-3 sm:p-4 flex items-center justify-between gap-3">
               <div class="chip chipSm">Fondo con esa comisión</div>
-              <div id="feeActive" class="mono font-bold text-lg sm:text-xl">110&#8239;618&nbsp;€</div>
+              <div id="feeActive" class="mono font-bold text-lg sm:text-xl">110.618&nbsp;€</div>
             </div>
             <div class="rounded-2xl p-3 sm:p-4 flex items-center justify-between gap-3 border" style="background:rgba(194,89,63,0.05);border-color:rgba(194,89,63,0.22)">
               <div class="chip chipSm" style="color:var(--rose)">Se lo llevan en comisiones</div>
-              <div id="feeLoss" class="mono font-bold text-lg sm:text-xl text-[color:var(--rose)]">−32&#8239;504&nbsp;€</div>
+              <div id="feeLoss" class="mono font-bold text-lg sm:text-xl text-[color:var(--rose)]">−32.504&nbsp;€</div>
             </div>
           </div>
         </div>

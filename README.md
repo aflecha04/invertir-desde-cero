@@ -30,7 +30,7 @@ Los estilos propios de cada página van en su `<style>`, después de `flecha.css
 
 - Marca: verde `#2F4F3A`, terracota `#C2593F`, tinta y grises. Nunca azul ni dorado. Sin sombras ni degradados; líneas de 1 px; botón principal negro con esquinas de 4 px.
 - Letra Figtree en todo; Instrument Sans solo en el nombre «Invertir desde cero».
-- Cifras: miles con espacio fino (36 000 €) y cuatro cifras sin separador (1000 €).
+- Cifras: punto de millares, también con cuatro cifras (1.000 €, 36.000 €).
 - No se cargan scripts, letras ni estilos de otros dominios (lo impide la cabecera de seguridad de `vercel.json`). Tampoco scripts escritos dentro del HTML: todo el JavaScript va en archivos `.js`.
 - `vendor/` y `fonts/` se guardan un año en el navegador: si cambia un archivo de ahí, hay que cambiarle el nombre (por ejemplo, la versión) y actualizar la referencia.
 

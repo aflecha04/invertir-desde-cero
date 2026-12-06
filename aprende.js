@@ -18,11 +18,10 @@ if (typeof Chart === 'undefined') {
 const lateStart = performance.now() > 2900;
 if(!lateStart) document.documentElement.classList.add('js');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const _eur0 = new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:0});
-const _num0 = new Intl.NumberFormat('es-ES',{maximumFractionDigits:0});
-// Miles con espacio fino en lugar de punto (36 000 €); con cuatro cifras, sin separador (1000 €)
-const eur0 = { format:(v)=>_eur0.format(v).replace(/\./g,'\u202f') };
-const num0 = { format:(v)=>_num0.format(v).replace(/\./g,'\u202f') };
+// Cifras con punto de millares, también con cuatro cifras (1.000 €, 36.000 €)
+const group = (v)=>String(Math.round(Math.abs(v))).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const num0 = { format:(v)=>(v<0?'−':'')+group(v) };
+const eur0 = { format:(v)=>num0.format(v)+'\u00a0€' };
 const setP = (el)=>{ const min=+el.min,max=+el.max,v=+el.value; el.style.setProperty('--p',((v-min)/(max-min)*100)+'%'); };
 const css = (n)=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
@@ -125,6 +124,7 @@ function updateInflation(){
   infAmt.textContent = num0.format(amt)+'\u00a0€';
   const now = Math.round(amt*INF_PP[INF_PP.length-1]);
   const inv = Math.round(amt*INF_PP[INF_PP.length-1]*INV_X[INV_X.length-1]);
+  infOpp.closest('.ciKpis').style.setProperty('--n', Math.max(num0.format(now).length, num0.format(amt-now).length+1, num0.format(inv-now).length+1)+2);
   animateValue(infNow, now, v=>num0.format(Math.round(v))+'\u00a0€');
   animateValue(infLoss, amt-now, v=>'−'+num0.format(Math.round(v))+'\u00a0€');
   animateValue(infOpp, inv-now, v=>'−'+num0.format(Math.round(v))+'\u00a0€');
@@ -381,6 +381,8 @@ function computeCompound(){
   ciChart.update('none');
   const principal=I + P*Y*12;
   const final=inv[inv.length-1];
+  // La fila de cifras ajusta el tamaño de letra en el móvil a la cifra más larga (ver .ciV en aprende.html)
+  ciGain.closest('.ciKpis').style.setProperty('--n', Math.max(...[principal,final,final-principal].map(v=>eur0.format(Math.round(v)).length)));
   animateValue(ciPrincipal, principal, v=>eur0.format(Math.round(v)));
   animateValue(ciFinal, final, v=>eur0.format(Math.round(v)));
   animateValue(ciGain, final-principal, v=>eur0.format(Math.round(v)));

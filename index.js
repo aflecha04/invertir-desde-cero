@@ -3,9 +3,8 @@ const nv=document.getElementById('nav');
 addEventListener('scroll',()=>nv.classList.toggle('scrolled',scrollY>8),{passive:true});
 {
 const $=id=>document.getElementById(id);
-// Mismo formato que la guía: miles con espacio fino (12 000 €) y cuatro cifras sin separador (1000 €)
-const num=new Intl.NumberFormat('es-ES',{maximumFractionDigits:0});
-const fmt=n=>num.format(Math.round(n)).replace(/\./g,'\u202f')+'\u00a0€';
+// Mismo formato que la guía: punto de millares, también con cuatro cifras (1.000 €, 12.000 €)
+const fmt=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+'\u00a0€';
 const A=$('cA'),R=$('cR'),Y=$('cY'),S=$('cS');
 if(A&&S){
  const paint=el=>el.style.setProperty('--p',((el.value-el.min)/(el.max-el.min)*100)+'%');
