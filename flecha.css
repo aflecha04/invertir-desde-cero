@@ -158,3 +158,7 @@ div.h-\[2px\][class*="bg-gradient-to-"]:not(button):not(.text-black){background-
 .ciV{font-size:22px;font-weight:600;color:#111;margin-top:4px;white-space:nowrap}
 .ciVg{color:var(--fl-green)!important}
 @media(max-width:640px){.ciKpis>div{padding:14px 8px 0}.ciV{font-size:16px}.ciK{font-size:12px}}
+.quizOpt.glass-hi:hover{border-color:var(--fl-border)!important}
+.quizOpt.qOk{background:rgba(47,79,58,.10)!important;border-color:var(--fl-green)!important;color:var(--fl-green);font-weight:600}
+.quizOpt.qBad{background:rgba(194,89,63,.08)!important;border-color:var(--fl-terra)!important;color:var(--fl-terra)}
+.quizOpt.qOff{opacity:.5}
